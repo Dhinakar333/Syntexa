@@ -56,7 +56,8 @@ final Map<String, WidgetSandboxConfig> inputConfigs = {
     previewBuilder: (props) {
       return Switch(
         value: props['value'],
-        activeThumbColor: props['activeColor'],
+        // ignore: deprecated_member_use
+        activeColor: props['activeColor'],
         onChanged: (val) {},
       );
     },
@@ -170,10 +171,13 @@ final Map<String, WidgetSandboxConfig> inputConfigs = {
       ),
     ],
     previewBuilder: (props) {
-      return RadioGroup<int>(
+      return Radio<int>(
+        value: 1,
+        // ignore: deprecated_member_use
         groupValue: 1,
+        activeColor: props['activeColor'],
+        // ignore: deprecated_member_use
         onChanged: (val) {},
-        child: Radio<int>(value: 1, activeColor: props['activeColor']),
       );
     },
     codeBuilder: (props) {

@@ -36,7 +36,7 @@ class LessonCatalog {
     final accessibilityRules = name.toLowerCase().contains('button')
         ? [
             if (hasBackground && hasForeground)
-              AccessibilityRule(
+              const AccessibilityRule(
                 id: 'contrast',
                 title: 'Text and icon contrast',
                 description:

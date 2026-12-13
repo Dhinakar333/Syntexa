@@ -222,7 +222,8 @@ class _SnippetEditorSheetState extends State<SnippetEditorSheet> {
           ),
         if (widget.lesson.examples.length > 1) ...[
           DropdownButtonFormField<int>(
-            initialValue: _exampleIndex,
+            // ignore: deprecated_member_use
+            value: _exampleIndex,
             decoration: const InputDecoration(
               labelText: 'Example',
               border: OutlineInputBorder(),
@@ -375,7 +376,8 @@ class _SnippetEditorSheetState extends State<SnippetEditorSheet> {
           ],
         ),
         PropertyType.dropdown => DropdownButtonFormField<String>(
-          initialValue: property.options?.contains(value?.toString()) == true
+          // ignore: deprecated_member_use
+          value: property.options?.contains(value?.toString()) == true
               ? value.toString()
               : property.options?.firstOrNull,
           decoration: InputDecoration(
@@ -456,7 +458,8 @@ class _SnippetEditorSheetState extends State<SnippetEditorSheet> {
       children: [
         if (exercises.length > 1)
           DropdownButtonFormField<int>(
-            initialValue: index,
+            // ignore: deprecated_member_use
+            value: index,
             decoration: const InputDecoration(
               labelText: 'Exercise',
               border: OutlineInputBorder(),
