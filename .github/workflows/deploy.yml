@@ -17,7 +17,10 @@ jobs:
           flutter-version: '3.32.8' # or your version
 
       - run: flutter pub get
-      - run: flutter build web
+      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release
 
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3

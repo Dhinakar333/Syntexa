@@ -1,12 +1,71 @@
 import 'package:flutter/material.dart';
-import 'package:widget_app/widgets.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:syntexa2/widgets.dart';
+import 'blocs/sandbox/sandbox_bloc.dart';
+import 'screens/widget_detail_screen.dart';
+import 'blocs/sandbox/sandbox_event.dart';
+import 'blocs/navigation/navigation_bloc.dart';
+import 'blocs/navigation/navigation_event.dart';
+import 'blocs/theme/theme_bloc.dart';
+import 'blocs/theme/theme_state.dart';
+import 'core/app_theme.dart';
+import 'core/responsive/responsive_layout.dart';
+import 'widgets/scaffold_with_drawer.dart';
+import 'widgets/common/hover_builder.dart';
+import 'data/sandbox_registry.dart';
+import 'models/learning/shared_example.dart';
 
 void main() {
   runApp(
-    MaterialApp(
-      home: const HomePage(),
-      theme: ThemeData.dark(),
-      debugShowCheckedModeBanner: false,
+    MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => SandboxBloc()),
+        BlocProvider(create: (_) => NavigationBloc()),
+        BlocProvider(create: (_) => ThemeBloc()),
+      ],
+      child: BlocBuilder<ThemeBloc, ThemeState>(
+        builder: (context, themeState) {
+          return MaterialApp(
+            title: "Syntexa - Flutter Widget Guide",
+            home: const HomePage(),
+            onGenerateRoute: _onGenerateRoute,
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            themeMode: themeState.themeMode,
+            debugShowCheckedModeBanner: false,
+          );
+        },
+      ),
+    ),
+  );
+}
+
+Route<dynamic>? _onGenerateRoute(RouteSettings settings) {
+  final uri = Uri.parse(settings.name ?? '/');
+  if (uri.path != '/widget') return null;
+  final name = uri.queryParameters['name'];
+  if (name == null || !sandboxRegistry.containsKey(name)) {
+    return MaterialPageRoute<void>(builder: (_) => const HomePage());
+  }
+  final payload = uri.queryParameters['example'];
+  final shared = payload == null
+      ? null
+      : SharedExample.decode(payload, sandboxRegistry);
+  if (payload != null && (shared == null || shared.widgetName != name)) {
+    return MaterialPageRoute<void>(
+      builder: (_) => WidgetDetailScreen(widgetName: name),
+    );
+  }
+  return MaterialPageRoute<void>(
+    builder: (_) => BlocProvider(
+      create: (_) {
+        final bloc = SandboxBloc()..add(LoadWidgetSandbox(name));
+        if (shared != null) {
+          bloc.add(ImportSandboxProperties(name, shared.properties));
+        }
+        return bloc;
+      },
+      child: WidgetDetailScreen(widgetName: name),
     ),
   );
 }
@@ -15,201 +74,216 @@ class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePage();
+  State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePage extends State<HomePage> {
+class _HomePageState extends State<HomePage> {
   final TextEditingController widgetNameController = TextEditingController();
 
-  String? syntaxResult;
-  String? descriptionResult;
+  static const List<String> popularWidgets = [
+    'Container',
+    'Column',
+    'Row',
+    'ListView',
+    'ElevatedButton',
+    'Stack',
+    'AnimatedContainer',
+    'TextField',
+  ];
 
-  void fetchWidget(String widgetName) {
-    final key = widgetName.toLowerCase().trim();
-    for (var category in groupedWidgets.values) {
-      for (var entry in category.entries) {
-        if (entry.key.toLowerCase() == key) {
-          setState(() {
-            syntaxResult = entry.value["syntax"];
-            descriptionResult = entry.value["description"];
-          });
-          return;
-        }
-      }
-    }
-    setState(() {
-      syntaxResult = "Widget not found in Database";
-      descriptionResult = "";
-    });
+  void navigateToDetail(String widgetName) {
+    final query = widgetName.trim();
+    if (query.isEmpty) return;
+    context.read<NavigationBloc>().add(UpdateActiveWidget(query));
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => WidgetDetailScreen(widgetName: query),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    widgetNameController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        // leading: Padding(padding: const EdgeInsets.all(10),
-        // child: Image.asset("assets/syntexalogo.png"),
-        // ),
-        centerTitle: true,
-        title: const Text("Syntexa - The Widget Guide"),
-        backgroundColor: Colors.grey.shade800,
-      ),
-      drawer: Drawer(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            DrawerHeader(
-              decoration: BoxDecoration(color: Colors.grey.shade800),
-              child: Column(
-                children: [
-                  Container(
-                    height: 75,
-                    width: 75,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.rectangle,
-                      borderRadius: BorderRadius.horizontal(),
-                    ),
-                    clipBehavior: Clip.hardEdge,
-                    child: Image.asset(
-                      "assets/syntexalogo.png",
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                  const Center(
-                    child: Text("Widget Vault", style: TextStyle(fontSize: 24)),
-                  ),
-                ],
-              ),
-            ),
-            ...groupedWidgets.entries.map((category) {
-              return ExpansionTile(
-                title: Text(category.key),
-                children: category.value.keys.map((widgetName) {
-                  return ListTile(
-                    title: Center(child: Text(widgetName)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      fetchWidget(widgetName);
-                      setState(() {
-                        widgetNameController.text = widgetName;
-                      });
-                    },
-                  );
-                }).toList(),
-              );
-            }),
-          ],
-        ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
-              Column(
-                children: [
-                  Image.asset("assets/syntexalogo.png", height: 70, width: 70),
-                  const SizedBox(height: 10),
-                  const Text(
-                    "Welcome to Flutter Syntexa!",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const Text(
-                    "Unlock the power of Flutter widgets with smart, searchable syntax guidance. Whether you're a beginner or pro, Syntexa helps you build with clarity and speed.",
-                    style: TextStyle(
-                      fontSize: 14,
-                      wordSpacing: 2,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                  Autocomplete<String>(
-                    optionsBuilder: (TextEditingValue textEditingValue) {
-                      if (textEditingValue.text == '') {
-                        return const Iterable<String>.empty();
-                      }
-                      return groupedWidgets.values
-                          .expand((category) => category.keys)
-                          .where(
-                            (widgetName) => widgetName.toLowerCase().contains(
-                              textEditingValue.text.toLowerCase(),
-                            ),
-                          )
-                          .toList();
-                    },
-                    onSelected: (String selectedWidget) {
-                      widgetNameController.text = selectedWidget;
-                      fetchWidget(selectedWidget);
-                    },
-                    fieldViewBuilder:
-                        (context, controller, focusNode, onFieldSubmitted) {
-                          return TextField(
-                            controller: controller,
-                            focusNode: focusNode,
-                            textInputAction: TextInputAction.search,
-                            onSubmitted: (value) {
-                              fetchWidget(value);
-                            },
-                            decoration: const InputDecoration(
-                              label: Text("Enter widget name e.g., Container"),
-                              border: OutlineInputBorder(),
-                              suffixIcon: Icon(Icons.search),
-                            ),
-                          );
-                        },
-                  ),
+    final theme = Theme.of(context);
+    final isWebOrDesktop = ResponsiveHelper.isWebOrDesktop(context);
 
-                  const SizedBox(height: 10),
-                  ElevatedButton(
-                    onPressed: () => fetchWidget(widgetNameController.text),
-                    child: const Text("Search"),
+    return ScaffoldWithDrawer(
+      isRoot: true,
+      appBar: AppBar(title: const Text("Syntexa - The Widget Guide")),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.symmetric(
+              horizontal: isWebOrDesktop ? 32 : 20,
+              vertical: 24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                const SizedBox(height: 10),
+                Image.asset(
+                  "assets/syntexalogo.png",
+                  height: 80,
+                  width: 80,
+                  fit: BoxFit.contain,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  "Welcome to Flutter Syntexa!",
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
                   ),
-                  const SizedBox(height: 20),
-                  if (syntaxResult != null && syntaxResult!.isNotEmpty)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          "Description:",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  "Unlock the power of Flutter widgets with smart, searchable syntax guidance and interactive sandboxes. Whether you're on mobile or web, build with clarity and speed.",
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    height: 1.5,
+                    color: theme.textTheme.bodyMedium?.color?.withValues(
+                      alpha: 0.8,
+                    ),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 32),
+
+                // Search Autocomplete Card
+                HoverCard(
+                  padding: const EdgeInsets.all(16),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Column(
+                    children: [
+                      Autocomplete<String>(
+                        optionsBuilder: (TextEditingValue textEditingValue) {
+                          if (textEditingValue.text.isEmpty) {
+                            return const Iterable<String>.empty();
+                          }
+                          return groupedWidgets.values
+                              .expand((category) => category.keys)
+                              .where(
+                                (widgetName) =>
+                                    widgetName.toLowerCase().contains(
+                                      textEditingValue.text.toLowerCase(),
+                                    ),
+                              )
+                              .toSet()
+                              .toList();
+                        },
+                        onSelected: (String selectedWidget) {
+                          widgetNameController.text = selectedWidget;
+                          navigateToDetail(selectedWidget);
+                        },
+                        fieldViewBuilder:
+                            (context, controller, focusNode, onFieldSubmitted) {
+                              return TextField(
+                                controller: controller,
+                                focusNode: focusNode,
+                                textInputAction: TextInputAction.search,
+                                onChanged: (val) =>
+                                    widgetNameController.text = val,
+                                onSubmitted: (value) {
+                                  navigateToDetail(value);
+                                },
+                                decoration: InputDecoration(
+                                  labelText:
+                                      "Enter widget name (e.g. Container, ListView)",
+                                  prefixIcon: const Icon(Icons.search),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 14,
+                                  ),
+                                ),
+                              );
+                            },
+                      ),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 46,
+                        child: ElevatedButton.icon(
+                          onPressed: () =>
+                              navigateToDetail(widgetNameController.text),
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
                           ),
-                        ),
-                        Text(
-                          descriptionResult ?? "",
-                          style: const TextStyle(fontSize: 16),
-                        ),
-                        const SizedBox(height: 20),
-                        const Text(
-                          "Syntax:",
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 18,
+                          label: const Text(
+                            "Explore Widget",
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          margin: const EdgeInsets.only(top: 10),
-                          color: Colors.grey.shade900,
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.vertical,
-                            child: SelectableText(
-                              syntaxResult ?? "",
-                              style: const TextStyle(
-                                fontFamily: 'Courier',
-                                fontSize: 14,
-                                color: Colors.white,
-                              ),
+                          style: ElevatedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
                             ),
                           ),
                         ),
-                      ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 28),
+
+                // Popular Widgets Quick Navigation
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    "Quick Discovery",
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.primary,
                     ),
-                ],
-              ),
-            ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.start,
+                  children: popularWidgets.map((name) {
+                    return HoverBuilder(
+                      builder: (context, isHovered) {
+                        return ActionChip(
+                          avatar: Icon(
+                            Icons.widgets_outlined,
+                            size: 16,
+                            color: isHovered
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          label: Text(name),
+                          backgroundColor: isHovered
+                              ? theme.colorScheme.primaryContainer
+                              : theme.colorScheme.surfaceContainerHighest
+                                    .withValues(alpha: 0.5),
+                          side: BorderSide(
+                            color: isHovered
+                                ? theme.colorScheme.primary
+                                : Colors.transparent,
+                          ),
+                          onPressed: () => navigateToDetail(name),
+                        );
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
           ),
         ),
       ),

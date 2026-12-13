@@ -1,4 +1,4 @@
-name: widget_app
+name: syntexa2
 description: "A new Flutter project."
 publish_to: 'none'
 
@@ -11,6 +11,9 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  flutter_bloc: ^8.1.5
+  equatable: ^2.0.5
+  flutter_highlight: ^0.7.0
 
 dev_dependencies:
   flutter_test:
